@@ -7,6 +7,8 @@ A small Python bot that trades a gold ETF (GLDM by default) on an
 - the bot refuses to start if anything points it at the live API (`api.alpaca.markets`);
 - tests check both of these.
 
+To watch the bot on TradingView, see [`docs/tradingview/`](docs/tradingview/README.md) (step-by-step with screenshots).
+
 The research behind the strategy choices is in
 [`docs/research/gold-paper-trading-strategies.md`](docs/research/gold-paper-trading-strategies.md).
 

@@ -1,0 +1,15 @@
+//@version=6
+indicator("goldbot trend filter", overlay=true)
+smaLen    = input.int(200, "SMA length")
+volLen    = input.int(60, "Vol window")
+targetVol = input.float(0.10, "Target vol")
+
+sma   = ta.sma(close, smaLen)
+vol   = ta.stdev(close / close[1] - 1, volLen) * math.sqrt(252)
+inTrend = close > sma
+weight  = inTrend ? math.min(1.0, targetVol / vol) : 0.0
+
+plot(sma, "200-day SMA", color=color.orange, linewidth=2)
+bgcolor(inTrend ? color.new(color.green, 88) : color.new(color.red, 92))
+if barstate.islast
+    label.new(bar_index, high, "Bot target: " + str.tostring(weight * 100, "#.#") + "% of account", style=label.style_label_down, color=color.gray, textcolor=color.white)
