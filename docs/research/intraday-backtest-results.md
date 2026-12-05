@@ -23,3 +23,23 @@ GDX noise-area at 1 bp by period: 2016–2020 +11.2%/yr, 2021–2023 −4.5%/yr,
 **Conclusion:** no intraday model tested here clears the pass criteria (positive after realistic costs
 in both halves of the sample). GLD has essentially no intraday edge even before costs. GDX noise-area has
 a gross edge that realistic costs (~1.5–2 bp/side at a ~$35 share price) mostly consume.
+
+## Round 2: other strategies (pre-declared rules, every variant reported)
+
+Cost 2 bp/side. "16–20" / "21–26" = Sharpe ratio in each half of the sample.
+
+| Strategy | Symbol | CAGR | Sharpe | Max DD | 16–20 | 21–26 |
+|---|---|---|---|---|---|---|
+| Gap fade (gap > 80th pct), exit 10:30 or gap fill | GLD | −3.6% | −1.09 | −33% | −1.02 | −1.14 |
+| Gap fade, exit 15:50 or gap fill | GLD | −2.7% | −0.49 | −36% | −0.32 | −0.61 |
+| VWAP reversion (\|z\| > 1.5, exit at VWAP) | GLD | −3.9% | −1.02 | −32% | −1.09 | −0.98 |
+| Gap fade, exit 10:30 | GDX | −2.0% | −0.19 | −30% | 0.05 | −0.41 |
+| VWAP reversion | GDX | −3.8% | −0.41 | −36% | −0.67 | −0.15 |
+| Pairs: fade GDX vs GLD (\|z\| > 2) | GDX/GLD | −7.2% | −2.07 | −52% | −2.40 | −1.78 |
+| Buy open, sell close (reference) | GLD | −11.3% | −1.14 | −76% | | |
+| **Overnight hold**: buy 15:50, sell 9:35 next day | GLD | +2.9% | 0.28 | −29% | +3.1%/yr | +2.6%/yr |
+| **Overnight hold**: buy 15:50, sell 9:35 next day | GDX | +9.6% | 0.49 | −44% | +17.1%/yr | +3.7%/yr |
+
+The overnight GDX number using the official 9:30 opening print is higher (+11–13%/yr) but partly a data
+artefact; selling at 9:35 or later, which a bot can actually do, gives +7–10%/yr, and most of that
+came in 2016–2020.
