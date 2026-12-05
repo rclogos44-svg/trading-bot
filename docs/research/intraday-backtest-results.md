@@ -62,3 +62,33 @@ Entry at the next bar's open; stop assumed hit first if stop and target are in t
 
 None is profitable after realistic costs in either half of the sample. Before costs the best (GLD
 trend-line, GDX box reversal) earn ~2%/yr, less than the ~3–5%/yr the trade count costs at 2 bp/side.
+
+## Round 4: switching markets
+
+### Multi-market trend (daily, dividend-adjusted Yahoo data, 2007–2026, 5 bp/side)
+| Strategy | CAGR | Sharpe | Max DD |
+|---|---|---|---|
+| 9-ETF trend (SPY QQQ IWM EFA EEM TLT IEF GLD DBC), 12% vol target, max 2x | +7.0% | 0.62 | −26% |
+| Trend bot on QQQ only (15% vol target) | +9.1% | 0.73 | −27% |
+| Trend bot on SPY only (15% vol target) | +7.1% | 0.68 | −20% |
+| Hold SPY | +10.7% | 0.61 | −55% |
+| 60/40 SPY/IEF | +8.2% | 0.76 | −31% |
+
+### Day trading SPY / QQQ (Alpaca SIP 5-min bars, 2016-01 → 2026-12)
+| Strategy | CAGR | Sharpe | Max DD | 2016–20 | 2021–26 |
+|---|---|---|---|---|---|
+| **QQQ noise-area, 1 bp/side, max 1x** | **+8.3%** | **1.06** | **−9.3%** | +6.5%/yr | +9.7%/yr |
+| QQQ noise-area, 0.5 bp/side | +10.8% | 1.35 | −7.4% | | |
+| QQQ noise-area, 1.5 bp/side | +5.9% | 0.77 | −11.7% | | |
+| QQQ noise-area, 2 bp/side | +3.6% | 0.49 | −14.1% | | |
+| QQQ noise-area, 1 bp, max 2x | +12.2% | 1.03 | −17.5% | | |
+| QQQ noise-area, RANDOM direction (20 seeds) | | mean 0.23, max 0.60 | | | |
+| QQQ opening-range breakout, 1 bp | +1.4% | 0.19 | −18.5% | | |
+| SPY noise-area, 1 bp, max 1x | +2.0% | 0.36 | −12.5% | +0.3%/yr | +3.4%/yr |
+| SPY / QQQ pivot bounce, box reversal, 1 bp | negative | | | | |
+
+QQQ noise-area @1 bp by year: 2016 −4.2%, 2017 +5.3%, 2018 +19.3%, 2019 +0.6%, 2020 +7.3%, 2021 +7.3%,
+2022 +11.6%, 2023 +15.0%, 2024 +6.6%, 2025 +2.9%, 2026 +10.6%. Long days and short days both contributed.
+Robust to lookback (7/14/30/60 days: Sharpe 0.99/1.06/0.86/1.15) and to dropping the VWAP stop (1.09).
+2025–2026 are after the paper's sample (ends 2024), so they are genuinely out-of-sample.
+QQQ's spread is ~0.2 bp at a ~$500+ price, so 1 bp/side is a conservative cost assumption.
