@@ -30,9 +30,17 @@ jobs:
 
       - name: Decide and (optionally) trade on Alpaca PAPER
         env:
-          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
-          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY || secrets.ALPACA_KEY || secrets.APCA_API_KEY_ID || secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
+          # Which secret names exist (true/false only; values are never printed).
+          HAS_ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY != '' }}
+          HAS_ALPACA_SECRET: ${{ secrets.ALPACA_SECRET != '' }}
+          HAS_ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET != '' }}
+          HAS_ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY != '' }}
+          HAS_APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY != '' }}
+          HAS_VAR_ALPACA_SECRET_KEY: ${{ vars.ALPACA_SECRET_KEY != '' }}
         run: |
+          env | grep '^HAS_' | sort
           if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then
             python -m goldbot run --strategy trend --symbol GLDM --submit
           else
