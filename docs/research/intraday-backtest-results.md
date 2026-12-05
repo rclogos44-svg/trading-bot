@@ -43,3 +43,22 @@ Cost 2 bp/side. "16–20" / "21–26" = Sharpe ratio in each half of the sample.
 The overnight GDX number using the official 9:30 opening print is higher (+11–13%/yr) but partly a data
 artefact; selling at 9:35 or later, which a bot can actually do, gives +7–10%/yr, and most of that
 came in 2016–2020.
+
+## Round 3: level-based methods (box method, pivots, trend lines) — `goldbot/levels.py`
+
+Risk 0.5% of equity per trade (stop distance), max 1x, max 2 trades/day, entries 9:45–15:00, flat 15:50.
+Entry at the next bar's open; stop assumed hit first if stop and target are in the same bar.
+
+| Strategy | Symbol | CAGR @2bp | Sharpe @2bp | Max DD @2bp | CAGR @0bp | Trades | Target hit |
+|---|---|---|---|---|---|---|---|
+| Box reversal (bounce off yesterday's low/high zone → box middle) | GLD | −10.2% | −2.68 | −69% | +1.7% | 3,508 | 31% |
+| Box breakout (close beyond yesterday's high/low) | GLD | −5.2% | −1.34 | −46% | +0.6% | 1,626 | 12% |
+| Pivot bounce (S1/R1 → pivot, stop S2/R2) | GLD | −5.9% | −1.91 | −50% | −0.8% | 1,586 | 35% |
+| Trend-line break (5-min swing lines) | GLD | −13.4% | −3.16 | −80% | +2.1% | 4,514 | 22% |
+| Box reversal | GDX | −7.4% | −0.91 | −64% | +2.3% | 3,787 | 32% |
+| Box breakout | GDX | −4.4% | −0.57 | −44% | +0.4% | 1,782 | 9% |
+| Pivot bounce | GDX | −1.8% | −0.40 | −28% | +1.0% | 1,653 | 35% |
+| Trend-line break | GDX | −14.0% | −1.72 | −84% | −2.3% | 3,970 | 20% |
+
+None is profitable after realistic costs in either half of the sample. Before costs the best (GLD
+trend-line, GDX box reversal) earn ~2%/yr, less than the ~3–5%/yr the trade count costs at 2 bp/side.
