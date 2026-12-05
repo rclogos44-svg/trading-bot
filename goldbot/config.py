@@ -17,6 +17,7 @@ class Settings:
     secret_key: str
     symbol: str = "GLDM"
     strategy: str = "trend"
+    allocation: float = 1.0            # share of account equity this bot may use
     # Risk limits (see docs/research report, "Risk management").
     rebalance_band: float = 0.10       # ignore weight changes smaller than 10% of equity
     max_position_weight: float = 1.0   # never more than 100% of equity, no leverage

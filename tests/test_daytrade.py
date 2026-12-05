@@ -1,0 +1,107 @@
+from datetime import time
+from types import SimpleNamespace
+
+import pandas as pd
+
+from goldbot.daytrade import DayTradeSettings, DayTrader
+from goldbot.intraday import IntradayParams, backtest_noise_area
+from tests.test_intraday import make_intraday
+
+
+class FakeClock:
+    def __init__(self, t):
+        self.t = pd.Timestamp(t)
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += pd.Timedelta(seconds=seconds)
+
+
+class FakeBroker:
+    def __init__(self, clock, bars):
+        self.clock, self.bars = clock, bars
+        self.qty, self.orders, self.stops, self.log = 0, [], [], []
+
+    def price(self):
+        done = self.bars[self.bars.index + pd.Timedelta(minutes=5) <= self.clock()]
+        return float(done["close"].iloc[-1])
+
+    def account(self):
+        return SimpleNamespace(equity=100_000.0, last_equity=100_000.0, buying_power=200_000.0)
+
+    def market_is_open(self):
+        return True
+
+    def today_close_time(self):
+        return self.clock().normalize() + pd.Timedelta(hours=16)
+
+    def position_qty(self, symbol):
+        return self.qty
+
+    def cancel_open_orders(self, symbol):
+        self.stops = []
+
+    def open_orders(self, symbol):
+        return list(self.stops)
+
+    def close_symbol(self, symbol):
+        self.cancel_open_orders(symbol)
+        self.log.append((self.clock(), "close", -self.qty))
+        self.qty = 0
+        return SimpleNamespace(id="c")
+
+    def submit_market(self, symbol, qty):
+        self.qty += qty
+        self.entry_px = self.price()
+        self.log.append((self.clock(), "market", qty))
+        return SimpleNamespace(id="m")
+
+    def wait_filled(self, oid, timeout=60):
+        return SimpleNamespace(id=oid, filled_avg_price=self.price(), status="filled")
+
+    def submit_stop(self, symbol, qty, stop):
+        self.stops.append((qty, stop))
+        return SimpleNamespace(id="s")
+
+
+def run_day(tmp_path, drift_day, submit=True):
+    bars = make_intraday(30, drift_day={drift_day: 0.001}, seed=4)
+    day = bars.index.normalize().unique()[drift_day]
+    clock = FakeClock(day + pd.Timedelta(hours=9, minutes=50))
+    broker = FakeBroker(clock, bars)
+    loader = lambda sym: bars[bars.index + pd.Timedelta(minutes=5) <= clock()]
+    s = DayTradeSettings(state_dir=str(tmp_path), allocation=0.5)
+    DayTrader(s, broker, loader, submit=submit, sleep=clock.sleep, clock=clock).run(time(15, 58))
+    return bars, day, broker
+
+
+def test_full_session_enters_protects_and_flattens(tmp_path):
+    bars, day, broker = run_day(tmp_path, 25)
+    kinds = [k for _, k, _ in broker.log]
+    assert "market" in kinds                      # it traded
+    assert broker.qty == 0                        # flat at the end
+    last = broker.log[-1]
+    assert last[1] == "close" and last[0].time() == time(15, 50)
+
+
+def test_live_entries_match_backtest(tmp_path):
+    bars, day, broker = run_day(tmp_path, 25)
+    live = [((t - pd.Timedelta(seconds=70)).time(), 1 if q > 0 else -1)
+            for t, k, q in broker.log if k == "market"]
+    bt = backtest_noise_area(bars, IntradayParams(cost_bps=0)).trades
+    bt_day = bt[(bt["date"] == day) & (bt["kind"] == "entry")]
+    expected = [(t.time(), int(sd)) for t, sd in zip(bt_day["time"], bt_day["side"])]
+    assert live == expected
+
+
+def test_dry_run_places_no_orders(tmp_path):
+    _, _, broker = run_day(tmp_path, 25, submit=False)
+    assert broker.log == []
+
+
+def test_allocation_limits_size(tmp_path):
+    _, _, broker = run_day(tmp_path, 25)
+    first = next(q for _, k, q in broker.log if k == "market")
+    assert abs(first) * broker.entry_px <= 0.5 * 100_000

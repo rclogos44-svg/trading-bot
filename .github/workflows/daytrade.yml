@@ -1,0 +1,63 @@
+name: QQQ day trade
+
+# Noise-area day-trading bot on Alpaca PAPER. Two back-to-back sessions per weekday
+# (GitHub jobs are limited to 6 hours). Cron is UTC; the bot itself works in ET and
+# simply waits until its first decision time, so it handles daylight saving.
+#   am: starts 13:30 UTC (8:30 ET winter / 9:30 ET summer), runs until 12:45 ET
+#   pm: starts 16:10 UTC, queues behind am (same concurrency group), runs to the close
+on:
+  schedule:
+    - cron: "30 13 * * 1-5"
+    - cron: "10 16 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = show last day's decisions only; session = run now until the close"
+        default: check
+        type: choice
+        options: [check, session]
+
+concurrency:
+  group: daytrade
+  cancel-in-progress: false
+
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: daytrade-state-${{ github.run_id }}
+          restore-keys: daytrade-state-
+      - name: Run QQQ day-trading session
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY || secrets.ALPACA_KEY || secrets.APCA_API_KEY_ID || secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
+        run: |
+          SUBMIT=""
+          if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then SUBMIT="--submit"; else echo "SUBMIT_ORDERS is not 'true': dry run."; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.mode }}" = "check" ]; then
+              python -m goldbot daytrade --check
+            else
+              python -m goldbot daytrade --session full $SUBMIT
+            fi
+          elif [ "${{ github.event.schedule }}" = "30 13 * * 1-5" ]; then
+            python -m goldbot daytrade --session am $SUBMIT
+          else
+            python -m goldbot daytrade --session pm $SUBMIT
+          fi
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state
+          key: daytrade-state-${{ github.run_id }}

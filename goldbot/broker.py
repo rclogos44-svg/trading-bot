@@ -65,3 +65,62 @@ class AlpacaPaperBroker:
             symbol=symbol, qty=abs(qty), side=side, time_in_force=TimeInForce.DAY
         )
         return self.client.submit_order(req)
+
+    # ---- extras used by the day-trading bot ----
+
+    def clock(self):
+        return self.client.get_clock()
+
+    def today_close_time(self):
+        """Today's market close as an ET-naive datetime (handles 1pm early closes)."""
+        from alpaca.trading.requests import GetCalendarRequest
+        import pandas as pd
+
+        today = pd.Timestamp.now(tz="America/New_York").date()
+        cal = self.client.get_calendar(GetCalendarRequest(start=today, end=today))
+        if not cal:
+            return None
+        close = pd.Timestamp(cal[0].close)
+        if close.tzinfo is not None:
+            close = close.tz_convert("America/New_York").tz_localize(None)
+        return close
+
+    def close_symbol(self, symbol: str):
+        """Cancel the symbol's open orders, then close its position. Returns the close order or None."""
+        self.cancel_open_orders(symbol)
+        try:
+            return self.client.close_position(symbol)
+        except Exception as err:
+            if "position does not exist" in str(err).lower() or "404" in str(err):
+                return None
+            raise
+
+    def wait_filled(self, order_id, timeout: float = 60.0):
+        import time as _t
+
+        deadline = _t.time() + timeout
+        while _t.time() < deadline:
+            o = self.client.get_order_by_id(order_id)
+            status = str(getattr(o, "status", "")).lower()
+            if "filled" in status and "partially" not in status:
+                return o
+            if any(x in status for x in ("canceled", "rejected", "expired")):
+                return o
+            _t.sleep(1.5)
+        return self.client.get_order_by_id(order_id)
+
+    def submit_stop(self, symbol: str, qty: int, stop_price: float):
+        """Server-side protective stop. qty > 0 sells (protects a long), < 0 buys (protects a short)."""
+        from alpaca.trading.enums import OrderSide, TimeInForce
+        from alpaca.trading.requests import StopOrderRequest
+
+        side = OrderSide.SELL if qty > 0 else OrderSide.BUY
+        req = StopOrderRequest(symbol=symbol, qty=abs(qty), side=side,
+                               time_in_force=TimeInForce.DAY, stop_price=round(stop_price, 2))
+        return self.client.submit_order(req)
+
+    def open_orders(self, symbol: str):
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        return self.client.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[symbol]))

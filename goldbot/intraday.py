@@ -84,6 +84,32 @@ def noise_bands(bars: pd.DataFrame, lookback: int = 14) -> pd.DataFrame:
     return df
 
 
+def noise_signal(close: float, upper: float, lower: float, vwap: float, pos: int,
+                 p: IntradayParams) -> int:
+    """The noise-area decision, shared by the backtest and the live bot.
+
+    Returns the wanted position: 1 long, -1 short, 0 flat.
+    - close above the upper band -> long; below the lower band -> short (or flat if
+      shorting is off);
+    - otherwise keep the position, unless the trailing stop is crossed: a long exits
+      when the close drops below max(upper band, VWAP), a short when it rises above
+      min(lower band, VWAP).
+    """
+    if close > upper:
+        want = 1
+    elif close < lower:
+        want = -1 if p.allow_short else 0
+    else:
+        want = pos
+    if p.stop_mode == "decision" and want == pos and pos != 0:
+        stop = upper if pos > 0 else lower
+        if p.use_vwap_stop:
+            stop = max(stop, vwap) if pos > 0 else min(stop, vwap)
+        if (pos > 0 and close < stop) or (pos < 0 and close > stop):
+            want = 0
+    return want
+
+
 def _bar_end_minute(ts: pd.Timestamp, bar_minutes: int) -> int:
     return (ts + pd.Timedelta(minutes=bar_minutes)).minute
 
@@ -144,18 +170,7 @@ def backtest_noise_area(bars: pd.DataFrame, p: IntradayParams | None = None,
             end_min = _bar_end_minute(idx[i], bar_minutes)
             end_t = (idx[i] + pd.Timedelta(minutes=bar_minutes)).time()
             if end_min in p.decision_minutes and p.first_decision <= end_t <= p.last_entry:
-                if c[i] > up[i]:
-                    want = 1
-                elif c[i] < lo[i]:
-                    want = -1 if p.allow_short else 0
-                else:
-                    want = pos
-                if p.stop_mode == "decision" and want == pos and pos != 0:
-                    stop = up[i] if pos > 0 else lo[i]
-                    if p.use_vwap_stop:
-                        stop = max(stop, vw[i]) if pos > 0 else min(stop, vw[i])
-                    if (pos > 0 and c[i] < stop) or (pos < 0 and c[i] > stop):
-                        want = 0
+                want = noise_signal(c[i], up[i], lo[i], vw[i], pos, p)
                 if p.direction == "random" and want != pos and want != 0:
                     want = rng.choice([-1, 1]) if p.allow_short else 1
                 if want != pos:

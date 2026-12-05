@@ -41,9 +41,10 @@ def decide(
     weights = STRATEGIES[strategy](bars)
     weight = float(min(max(weights.iloc[-1], 0.0), settings.max_position_weight))
     price = float(bars["close"].iloc[-1])
-    current_weight = current_qty * price / equity if equity > 0 else 0.0
+    budget = equity * settings.allocation
+    current_weight = current_qty * price / budget if budget > 0 else 0.0
     if needs_rebalance(current_weight, weight, settings.rebalance_band):
-        target_qty = int(math.floor(weight * equity / price))
+        target_qty = int(math.floor(weight * budget / price))
     else:
         target_qty = int(round(current_qty))  # small drift: leave it alone
     order_qty = target_qty - int(round(current_qty))
