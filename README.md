@@ -110,3 +110,13 @@ python -m goldbot crypto --submit   # places PAPER orders
 | Gold trend (GLDM) | 40% | weekdays after the close |
 | QQQ day trading | 40% | market hours |
 | Crypto trend (BTC + ETH) | 20% | every day, 00:12 UTC |
+
+## Swing trades (hand-picked, managed automatically)
+
+`swing_trades.json` lists individual trades; `.github/workflows/swing-trade.yml` runs each
+weekday morning (place/repair the stop) and evening (enter, take half at the target, exit
+when the close falls below the 50-day average). It never buys a symbol twice: it reads its
+own tagged orders from Alpaca. To add a trade, add a line to the file; to stop managing
+one, set `"active": false`.
+
+Current: XLV (health care), 50 shares, stop 176, sell half at 204, exit below the 50-day average.

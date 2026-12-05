@@ -145,3 +145,33 @@ class AlpacaPaperBroker:
             side = OrderSide.BUY if qty > 0 else OrderSide.SELL
             req = MarketOrderRequest(symbol=symbol, qty=abs(qty), side=side, time_in_force=TimeInForce.GTC)
         return self.client.submit_order(req)
+
+    # ---- extras used by the swing-trade bot ----
+
+    def recent_orders(self, symbol: str, since: str):
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+        import pandas as pd
+
+        return self.client.get_orders(GetOrdersRequest(
+            status=QueryOrderStatus.ALL, symbols=[symbol], limit=500,
+            after=pd.Timestamp(since, tz="UTC").to_pydatetime()))
+
+    def submit_tagged(self, symbol: str, qty: int, client_order_id: str):
+        """DAY market order with our own id (queues for the next open when the market is closed)."""
+        from alpaca.trading.enums import OrderSide, TimeInForce
+        from alpaca.trading.requests import MarketOrderRequest
+
+        side = OrderSide.BUY if qty > 0 else OrderSide.SELL
+        return self.client.submit_order(MarketOrderRequest(
+            symbol=symbol, qty=abs(qty), side=side, time_in_force=TimeInForce.DAY,
+            client_order_id=client_order_id))
+
+    def submit_stop_gtc(self, symbol: str, qty: int, stop_price: float):
+        """Good-til-canceled protective stop that sells `qty` shares."""
+        from alpaca.trading.enums import OrderSide, TimeInForce
+        from alpaca.trading.requests import StopOrderRequest
+
+        return self.client.submit_order(StopOrderRequest(
+            symbol=symbol, qty=abs(qty), side=OrderSide.SELL, time_in_force=TimeInForce.GTC,
+            stop_price=round(stop_price, 2)))

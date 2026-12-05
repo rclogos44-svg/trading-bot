@@ -1,0 +1,40 @@
+name: Swing trades (swing_trades.json)
+
+# Morning (9:50am ET in winter): after the open, make sure each position has its stop.
+# Evening (4:45pm ET in winter): enter new trades, take half at the target, exit below the average.
+on:
+  schedule:
+    - cron: "50 14 * * 1-5"
+    - cron: "45 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      when:
+        description: "morning (stops only) or evening (full check)"
+        default: evening
+        type: choice
+        options: [evening, morning]
+
+concurrency: swing-trade
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Manage swing trades on Alpaca PAPER
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY || secrets.ALPACA_KEY || secrets.APCA_API_KEY_ID || secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
+        run: |
+          WHEN=evening
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then WHEN="${{ inputs.when }}";
+          elif [ "${{ github.event.schedule }}" = "50 14 * * 1-5" ]; then WHEN=morning; fi
+          SUBMIT=""
+          if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then SUBMIT="--submit"; else echo "SUBMIT_ORDERS is not 'true': dry run."; fi
+          python -m goldbot swing --when $WHEN $SUBMIT

@@ -92,6 +92,19 @@ def cmd_crypto(args) -> None:
     run_crypto(s, AlpacaPaperBroker(settings), submit=args.submit)
 
 
+def cmd_swing(args) -> None:
+    from .broker import AlpacaPaperBroker
+    from .config import load_settings
+    from .data import drop_incomplete_today, load_alpaca
+    from .swing import run_swing
+
+    settings = load_settings()
+    broker = AlpacaPaperBroker(settings)
+    is_open = broker.market_is_open()
+    loader = lambda sym: drop_incomplete_today(load_alpaca(sym, settings.api_key, settings.secret_key), is_open)
+    run_swing(broker, loader, evening=args.when == "evening", submit=args.submit, path=args.file)
+
+
 def cmd_reset_halt(args) -> None:
     from .broker import AlpacaPaperBroker
     from .config import load_settings
@@ -139,6 +152,12 @@ def main(argv=None) -> None:
     c.add_argument("--allocation", type=float, default=0.2, help="share of account equity for crypto")
     c.add_argument("--submit", action="store_true", help="actually place PAPER orders")
     c.set_defaults(func=cmd_crypto)
+
+    w = sub.add_parser("swing", help="manage the hand-picked trades in swing_trades.json (PAPER)")
+    w.add_argument("--when", choices=["morning", "evening"], default="evening")
+    w.add_argument("--file", default="swing_trades.json")
+    w.add_argument("--submit", action="store_true", help="actually place PAPER orders")
+    w.set_defaults(func=cmd_swing)
 
     h = sub.add_parser("reset-halt", help="clear the drawdown kill switch after reviewing")
     h.set_defaults(func=cmd_reset_halt)
