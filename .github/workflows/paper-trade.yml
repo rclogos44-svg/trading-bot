@@ -1,0 +1,47 @@
+name: Daily paper trade
+
+# Runs once per weekday after the US market close. Orders queue for the next open.
+# 21:37 UTC = 4:37pm ET in winter (EST), 5:37pm ET in summer (EDT).
+on:
+  schedule:
+    - cron: "37 21 * * 1-5"
+  workflow_dispatch:
+
+concurrency: paper-trade
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+      # Keep the kill-switch state (peak equity, halt flag) between runs.
+      - uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: risk-state-${{ github.run_id }}
+          restore-keys: risk-state-
+
+      - name: Decide and (optionally) trade on Alpaca PAPER
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then
+            python -m goldbot run --strategy trend --symbol GLDM --submit
+          else
+            echo "SUBMIT_ORDERS repo variable is not 'true': dry run only."
+            python -m goldbot run --strategy trend --symbol GLDM
+          fi
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state
+          key: risk-state-${{ github.run_id }}
