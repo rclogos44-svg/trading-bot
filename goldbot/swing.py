@@ -34,6 +34,8 @@ class SwingTrade:
     stop: float
     take_half_at: float | None = None
     exit_sma: int = 50
+    take_all_at: float | None = None   # sell everything once a close reaches this
+    exit_by: str | None = None         # sell everything on this date (morning run) at the latest
     start: str = "2026-12-01"     # ignore orders older than this when reading history
     active: bool = True
 
@@ -80,6 +82,21 @@ def manage(t: SwingTrade, broker, bars: pd.DataFrame | None, evening: bool, subm
             lambda: broker.submit_tagged(sym, t.shares, tag(sym, "entry")))
         return "entry submitted"
 
+    pending_qty = sum(int(float(o.qty)) for o in open_orders
+                      if str(getattr(o, "side", "")).lower().endswith("buy"))
+    today = pd.Timestamp.now(tz="America/New_York").date()
+    deadline = t.exit_by and today >= pd.Timestamp(t.exit_by).date()
+    if deadline and qty > 0:
+        act(f"SELL all {qty} {sym} (deadline {t.exit_by})",
+            lambda: (broker.cancel_open_orders(sym), broker.submit_tagged(sym, -qty, tag(sym, "exit"))))
+        return "deadline exit submitted"
+    # size was raised after entering: buy the difference (only before any profit was taken)
+    if not deadline and not half_taken and (qty > 0 or pending_qty > 0) and qty + pending_qty < t.shares:
+        add = t.shares - qty - pending_qty
+        act(f"BUY {add} more {sym} (size raised to {t.shares})",
+            lambda: broker.submit_tagged(sym, add, tag(sym, "add")))
+        return "add submitted"
+
     if qty <= 0:
         pending_buy = any(str(getattr(o, "side", "")).lower().endswith("buy") for o in open_orders)
         if pending_buy:
@@ -97,6 +114,10 @@ def manage(t: SwingTrade, broker, bars: pd.DataFrame | None, evening: bool, subm
             act(f"SELL all {qty} {sym} at the next open (close below {t.exit_sma}-day average)",
                 lambda: (broker.cancel_open_orders(sym), broker.submit_tagged(sym, -qty, tag(sym, "exit"))))
             return "exit submitted"
+        if t.take_all_at and close >= t.take_all_at:
+            act(f"SELL all {qty} {sym} at the next open (target {t.take_all_at} reached)",
+                lambda: (broker.cancel_open_orders(sym), broker.submit_tagged(sym, -qty, tag(sym, "exit"))))
+            return "target exit submitted"
         if t.take_half_at and not half_taken and close >= t.take_half_at and qty >= 2:
             half = qty // 2
             act(f"SELL half ({half}) {sym} at the next open (reached {t.take_half_at})",

@@ -119,4 +119,4 @@ when the close falls below the 50-day average). It never buys a symbol twice: it
 own tagged orders from Alpaca. To add a trade, add a line to the file; to stop managing
 one, set `"active": false`.
 
-Current: XLV (health care), 50 shares, stop 176, sell half at 204, exit below the 50-day average.
+Current: XLV one-week trade: 135 shares, stop 176, sell all at a close >= 192.80 (about +$1,000), below the 50-day average, or on Fri 2026-12-11 morning at the latest.

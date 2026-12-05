@@ -1,3 +1,4 @@
 [
-  {"symbol": "XLV", "shares": 50, "stop": 176.0, "take_half_at": 204.0, "exit_sma": 50, "start": "2026-12-05"}
+  {"symbol": "XLV", "shares": 135, "stop": 176.0, "take_all_at": 192.8, "exit_by": "2026-12-11",
+   "exit_sma": 50, "start": "2026-12-05"}
 ]

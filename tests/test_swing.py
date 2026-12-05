@@ -70,3 +70,23 @@ def test_done_after_stop_hit_never_rebuys(tmp_path):
     b = FakeBroker(qty=0, history=[order("entry")])
     assert go(tmp_path, b) == "done (no shares left)"
     assert not any(c[0] == "market" for c in b.calls)
+
+
+def go2(tmp_path, b, last=185.0, evening=True, **kw):
+    f = tmp_path / "t.json"
+    f.write_text(json.dumps([{"symbol": "XLV", "shares": 135, "stop": 176.0, **kw}]))
+    return run_swing(b, lambda s: bars(last), evening, submit=True, path=str(f))["XLV"]
+
+
+def test_adds_to_pending_entry(tmp_path):
+    pend = order("entry", status="new", qty="50")
+    b = FakeBroker(qty=0, history=[pend], open_orders=[pend])
+    assert go2(tmp_path, b) == "add submitted" and ("market", 85, "add") in b.calls
+
+
+def test_target_and_deadline(tmp_path):
+    b = FakeBroker(qty=135, history=[order("entry")])
+    assert go2(tmp_path, b, last=193.0, take_all_at=192.8) == "target exit submitted"
+    b = FakeBroker(qty=135, history=[order("entry")])
+    assert go2(tmp_path, b, evening=False, exit_by="2026-01-01") == "deadline exit submitted"
+    assert ("market", -135, "exit") in b.calls
