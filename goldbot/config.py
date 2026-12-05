@@ -39,10 +39,12 @@ def load_settings(**overrides) -> Settings:
 
     key = os.getenv("ALPACA_API_KEY") or os.getenv("APCA_API_KEY_ID")
     secret = os.getenv("ALPACA_SECRET_KEY") or os.getenv("APCA_API_SECRET_KEY")
-    if not key or not secret:
+    missing = [n for n, v in (("ALPACA_API_KEY", key), ("ALPACA_SECRET_KEY", secret)) if not v]
+    if missing:
         raise RuntimeError(
-            "Missing ALPACA_API_KEY / ALPACA_SECRET_KEY. Copy .env.example to .env "
-            "and paste your PAPER trading keys."
+            f"Missing {', '.join(missing)}. Locally: put your PAPER keys in .env "
+            "(see .env.example). On GitHub: add them under Settings -> Secrets and "
+            "variables -> Actions -> Secrets."
         )
     return Settings(api_key=key, secret_key=secret, **overrides)
 
