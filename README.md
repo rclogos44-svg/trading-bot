@@ -90,3 +90,23 @@ The kill-switch state is kept between runs with the Actions cache.
    and results to the backtest.
 2. Paper results test the *plumbing*: orders, fills and risk limits. They cannot
    prove a strategy has an edge in that time; the research report explains why.
+
+## Crypto bot (BTC + ETH, trades 24/7)
+
+`.github/workflows/crypto-trade.yml` runs every day at 00:12 UTC, including weekends,
+right after the daily crypto bar closes. For each coin it holds one third of a position
+for each of the 50-, 100- and 200-day averages the price is above, sized so the position
+swings about 25%/yr. Long only, cash only (crypto can't use margin), PAPER only.
+Backtest: docs/research/crypto-trend-backtest.md.
+
+```bash
+python -m goldbot crypto            # dry run: shows the decision
+python -m goldbot crypto --submit   # places PAPER orders
+```
+
+### How the account is split
+| Bot | Share of equity | When |
+|---|---|---|
+| Gold trend (GLDM) | 40% | weekdays after the close |
+| QQQ day trading | 40% | market hours |
+| Crypto trend (BTC + ETH) | 20% | every day, 00:12 UTC |

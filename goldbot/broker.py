@@ -124,3 +124,24 @@ class AlpacaPaperBroker:
         from alpaca.trading.requests import GetOrdersRequest
 
         return self.client.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[symbol]))
+
+    # ---- extras used by the crypto bot ----
+
+    def crypto_buying_power(self) -> float:
+        """Cash usable for crypto (crypto cannot be bought on margin)."""
+        a = self.client.get_account()
+        nm = getattr(a, "non_marginable_buying_power", None)
+        return float(nm if nm is not None else a.cash)
+
+    def submit_crypto(self, symbol: str, notional: float | None = None, qty: float | None = None):
+        """Crypto market order, good-til-canceled. notional>0 buys dollars; qty<0 sells coins."""
+        from alpaca.trading.enums import OrderSide, TimeInForce
+        from alpaca.trading.requests import MarketOrderRequest
+
+        if notional is not None:
+            req = MarketOrderRequest(symbol=symbol, notional=notional, side=OrderSide.BUY,
+                                     time_in_force=TimeInForce.GTC)
+        else:
+            side = OrderSide.BUY if qty > 0 else OrderSide.SELL
+            req = MarketOrderRequest(symbol=symbol, qty=abs(qty), side=side, time_in_force=TimeInForce.GTC)
+        return self.client.submit_order(req)

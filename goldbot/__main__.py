@@ -2,6 +2,7 @@
 
   python -m goldbot backtest [--symbol GLD] [--start 2005-01-01] [--cost-bps 5]
   python -m goldbot run [--strategy trend] [--symbol GLDM] [--submit]
+  python -m goldbot crypto [--allocation 0.2] [--submit]
   python -m goldbot reset-halt
 """
 from __future__ import annotations
@@ -81,6 +82,16 @@ def cmd_daytrade(args) -> None:
     trader.run(time(12, 45) if args.session == "am" else time(15, 58))
 
 
+def cmd_crypto(args) -> None:
+    from .broker import AlpacaPaperBroker
+    from .config import load_settings
+    from .crypto import CryptoSettings, run_crypto
+
+    settings = load_settings()
+    s = CryptoSettings(allocation=args.allocation, state_dir=settings.state_dir)
+    run_crypto(s, AlpacaPaperBroker(settings), submit=args.submit)
+
+
 def cmd_reset_halt(args) -> None:
     from .broker import AlpacaPaperBroker
     from .config import load_settings
@@ -88,7 +99,7 @@ def cmd_reset_halt(args) -> None:
 
     settings = load_settings()
     equity = AlpacaPaperBroker(settings).account().equity
-    for name in ("risk_state.json", "daytrade_risk.json"):
+    for name in ("risk_state.json", "daytrade_risk.json", "crypto_risk.json"):
         RiskManager(Path(settings.state_dir) / name,
                     settings.max_drawdown, settings.daily_loss_limit).reset_halt(equity)
     print(f"Kill switch reset; new peak equity ${equity:,.2f}")
@@ -123,6 +134,11 @@ def main(argv=None) -> None:
     d.add_argument("--check", action="store_true",
                    help="no trading: load data and show the decisions of the last trading day")
     d.set_defaults(func=cmd_daytrade)
+
+    c = sub.add_parser("crypto", help="daily BTC+ETH trend decision on Alpaca PAPER (runs 24/7)")
+    c.add_argument("--allocation", type=float, default=0.2, help="share of account equity for crypto")
+    c.add_argument("--submit", action="store_true", help="actually place PAPER orders")
+    c.set_defaults(func=cmd_crypto)
 
     h = sub.add_parser("reset-halt", help="clear the drawdown kill switch after reviewing")
     h.set_defaults(func=cmd_reset_halt)

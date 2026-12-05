@@ -49,12 +49,12 @@ jobs:
             if [ "${{ inputs.mode }}" = "check" ]; then
               python -m goldbot daytrade --check
             else
-              python -m goldbot daytrade --session full $SUBMIT
+              python -m goldbot daytrade --session full --allocation 0.4 $SUBMIT
             fi
           elif [ "${{ github.event.schedule }}" = "30 13 * * 1-5" ]; then
-            python -m goldbot daytrade --session am $SUBMIT
+            python -m goldbot daytrade --session am --allocation 0.4 $SUBMIT
           else
-            python -m goldbot daytrade --session pm $SUBMIT
+            python -m goldbot daytrade --session pm --allocation 0.4 $SUBMIT
           fi
       - uses: actions/cache/save@v4
         if: always()
