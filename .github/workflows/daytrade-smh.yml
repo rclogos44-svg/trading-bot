@@ -1,0 +1,63 @@
+name: SMH day trade (trades every day)
+
+# Noise-area day-trading bot on SMH (chip stocks), Alpaca PAPER. "Must trade daily": if
+# nothing has triggered by 11:00 ET, it enters in the day's direction (above VWAP long,
+# below short) and exits on a VWAP cross or at 3:50pm.
+# GitHub often starts scheduled jobs late
+# (sometimes by hours), so there is a start time every 30 minutes through the day.
+# Each run trades for up to ~5h40m (GitHub's limit is 6h) or until the close; runs
+# queue behind each other (same concurrency group), so the next one continues the day.
+# After the close, a run sees the market is shut and exits within a minute.
+on:
+  schedule:
+    - cron: "0,30 13-20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = show last day's decisions only; session = run now (up to ~5h40m or the close)"
+        default: check
+        type: choice
+        options: [check, session]
+
+concurrency:
+  group: daytrade-smh
+  cancel-in-progress: false
+
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: daytrade-smh-state-${{ github.run_id }}
+          restore-keys: daytrade-smh-state-
+      - name: Run SMH day-trading session
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY || secrets.ALPACA_KEY || secrets.APCA_API_KEY_ID || secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
+        run: |
+          SUBMIT=""
+          if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then SUBMIT="--submit"; else echo "SUBMIT_ORDERS is not 'true': dry run."; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.mode }}" = "check" ]; then
+              python -m goldbot daytrade --symbol SMH --check
+            else
+              python -m goldbot daytrade --symbol SMH --session auto --allocation 0.25 --force-at 11:00 $SUBMIT
+            fi
+          else
+            python -m goldbot daytrade --symbol SMH --session auto --allocation 0.25 --force-at 11:00 $SUBMIT
+          fi
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state
+          key: daytrade-smh-state-${{ github.run_id }}

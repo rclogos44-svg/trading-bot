@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from .altcoins import ALTS
 
-BOTS = {"GLDM": "Gold trend", "QQQ": "QQQ day trader", "BTCUSD": "BTC + ETH trend",
+BOTS = {"GLDM": "Gold trend", "QQQ": "QQQ day trader", "SMH": "Forced day trader", "BTCUSD": "BTC + ETH trend",
         "BTC/USD": "BTC + ETH trend", "ETHUSD": "BTC + ETH trend", "ETH/USD": "BTC + ETH trend"}
 for c in ALTS:
     BOTS[f"{c}USD"] = BOTS[f"{c}/USD"] = "Altcoin breakouts"

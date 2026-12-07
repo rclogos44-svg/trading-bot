@@ -92,3 +92,28 @@ QQQ noise-area @1 bp by year: 2016 −4.2%, 2017 +5.3%, 2018 +19.3%, 2019 +0.6%,
 Robust to lookback (7/14/30/60 days: Sharpe 0.99/1.06/0.86/1.15) and to dropping the VWAP stop (1.09).
 2025–2026 are after the paper's sample (ends 2024), so they are genuinely out-of-sample.
 QQQ's spread is ~0.2 bp at a ~$500+ price, so 1 bp/side is a conservative cost assumption.
+
+## Round 5 (Dec 2026): more markets, "must trade every day", trending stocks
+
+Noise-area model, 1 bp cost, 2016-2026 (2022+ in brackets). Forced = if no trade by
+11:00/12:00/14:00, enter in the day's direction (above VWAP long, below short).
+
+| Market | Normal | Forced (range of the 3 times) |
+|---|---|---|
+| QQQ | +8.3% (+10.2%) | +5.2..+6.9% (+4.2..+7.3%) |
+| XLK | +4.3% (+8.0%) | -0.4..+2.8% (+0.3..+4.9%) |
+| SMH | +3.3% (+7.1%) | +2.9..+3.2% (+4.8..+7.3%) |
+| SPY | +2.0% (+2.7%) | -0.8..-0.2% |
+| IWM, DIA, XLF, XLE, XLV, TLT | -4% to -6%/yr | worse |
+
+Forcing a trade lowers returns in every market; it only stays profitable on tech.
+SMH forced at 11:00 is the live "trades every day" bot (25% of equity).
+
+Stocks in play (opening-range breakout on the 5 highest relative-volume stocks of 48 large
+caps, 2022-2026, 5-min bars): -40% to -70% per year in every variant (win rate 9-29%).
+With 5-minute bars and mega caps only, this does not reproduce the published results
+(which use 1-minute bars and thousands of smaller stocks). Not used.
+
+Candlestick patterns (hammer, shooting star, engulfing) on QQQ/SPY 5-min bars: average
+move after the pattern -2 to +1 hundredths of a percent, below the ~2 hundredths cost of a
+round trip, and the sign flips between periods. Not used.
