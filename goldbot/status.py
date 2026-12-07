@@ -18,7 +18,7 @@ def bot_for(symbol: str, client_order_id: str = "") -> str:
         return "Swing trade"
     if client_order_id.startswith("force-"):
         return "Forced day trader"
-    return BOTS.get(symbol, "Swing trade" if symbol in ("XLV",) else "Other")
+    return BOTS.get(symbol, "Swing trade" if symbol in ("XLV", "NVDA") else "Other")
 
 
 def _f(x):

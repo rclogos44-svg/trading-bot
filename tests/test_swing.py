@@ -90,3 +90,11 @@ def test_target_and_deadline(tmp_path):
     b = FakeBroker(qty=135, history=[order("entry")])
     assert go2(tmp_path, b, evening=False, exit_by="2026-01-01") == "deadline exit submitted"
     assert ("market", -135, "exit") in b.calls
+
+
+def test_no_sma_exit_when_disabled(tmp_path):
+    b = FakeBroker(qty=38, history=[order("entry")])
+    f = tmp_path / "t.json"
+    f.write_text(json.dumps([{"symbol": "XLV", "shares": 38, "stop": 115.0, "take_all_at": 160.0, "exit_sma": 0}]))
+    out = run_swing(b, lambda s: bars(130.0, sma_level=190.0), True, submit=True, path=str(f))["XLV"]
+    assert out == "stop placed" and not any(c[0] == "market" for c in b.calls)

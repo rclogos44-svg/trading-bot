@@ -129,3 +129,6 @@ BCH, LINK, AVAX, DOT, AAVE, SHIB, ADA, SUSHI, CRV, BAT, YFI, XTZ) when it closes
 20-day high while Bitcoin is above its 100-day average; sells it at a new 10-day low or
 when Bitcoin drops below that average. Equal 1/16 slices. Backtest:
 docs/research/altcoin-breakout-backtest.md.
+
+Also: NVDA "buy the crash" experiment: 38 shares (~$5,000), stop 115, sell all at a close
+>= 160, no moving-average exit, sells by 2027-03-05 at the latest.

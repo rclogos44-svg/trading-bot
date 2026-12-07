@@ -33,7 +33,7 @@ class SwingTrade:
     shares: int
     stop: float
     take_half_at: float | None = None
-    exit_sma: int = 50
+    exit_sma: int = 50                 # 0 = no moving-average exit (e.g. buying a crash)
     take_all_at: float | None = None   # sell everything once a close reaches this
     exit_by: str | None = None         # sell everything on this date (morning run) at the latest
     start: str = "2026-12-01"     # ignore orders older than this when reading history
@@ -105,12 +105,12 @@ def manage(t: SwingTrade, broker, bars: pd.DataFrame | None, evening: bool, subm
             act(f"cancel leftover {sym} orders", lambda: broker.cancel_open_orders(sym))
         return "done (no shares left)"
 
-    if evening and bars is not None and len(bars) >= t.exit_sma:
+    if evening and bars is not None and len(bars) >= max(t.exit_sma, 1):
         close = float(bars["close"].iloc[-1])
-        sma = float(bars["close"].rolling(t.exit_sma).mean().iloc[-1])
+        sma = float(bars["close"].rolling(t.exit_sma).mean().iloc[-1]) if t.exit_sma else float("nan")
         log.info(f"{sym} close {close:.2f} | {t.exit_sma}-day avg {sma:.2f} | stop {t.stop:.2f} | "
                  f"half-target {t.take_half_at} (taken: {half_taken}) | holding {qty}")
-        if close < sma:
+        if t.exit_sma and close < sma:
             act(f"SELL all {qty} {sym} at the next open (close below {t.exit_sma}-day average)",
                 lambda: (broker.cancel_open_orders(sym), broker.submit_tagged(sym, -qty, tag(sym, "exit"))))
             return "exit submitted"
