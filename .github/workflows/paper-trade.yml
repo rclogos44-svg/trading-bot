@@ -43,10 +43,10 @@ jobs:
         run: |
           env | grep '^HAS_' | sort
           if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then
-            python -m goldbot run --strategy trend --symbol GLDM --allocation 0.4 --submit
+            python -m goldbot run --strategy trend --symbol GLDM --allocation 0.3 --submit
           else
             echo "SUBMIT_ORDERS repo variable is not 'true': dry run only."
-            python -m goldbot run --strategy trend --symbol GLDM --allocation 0.4
+            python -m goldbot run --strategy trend --symbol GLDM --allocation 0.3
           fi
 
       - uses: actions/cache/save@v4

@@ -1,4 +1,4 @@
-name: Crypto paper trade (BTC + ETH)
+name: Crypto paper trade (BTC + ETH + altcoins)
 
 # Crypto trades 24/7, including weekends. The daily bar closes at 00:00 UTC.
 # Scheduled at quiet minutes away from midnight UTC (GitHub's busiest time, when
@@ -35,10 +35,21 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
         run: |
           if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then
-            python -m goldbot crypto --allocation 0.2 --submit
+            python -m goldbot crypto --allocation 0.15 --submit
           else
             echo "SUBMIT_ORDERS repo variable is not 'true': dry run only."
-            python -m goldbot crypto --allocation 0.2
+            python -m goldbot crypto --allocation 0.15
+          fi
+      - name: Altcoin breakouts (16 coins) on Alpaca PAPER
+        if: always()
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY || secrets.ALPACA_KEY || secrets.APCA_API_KEY_ID || secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRET || secrets.ALPACA_API_SECRET || secrets.ALPACA_API_SECRET_KEY || secrets.APCA_API_SECRET_KEY || secrets.ALPACA_SECRET_API_KEY }}
+        run: |
+          if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then
+            python -m goldbot altcoins --allocation 0.15 --submit
+          else
+            python -m goldbot altcoins --allocation 0.15
           fi
       - uses: actions/cache/save@v4
         if: always()

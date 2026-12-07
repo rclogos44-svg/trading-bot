@@ -65,7 +65,10 @@ def fetch_daily(symbols, days: int = 400, now: datetime | None = None) -> dict[s
     df = CryptoHistoricalDataClient().get_crypto_bars(CryptoBarsRequest(
         symbol_or_symbols=list(symbols), timeframe=TimeFrame.Day, start=now - timedelta(days=days))).df
     out = {}
+    have = set(df.index.get_level_values("symbol")) if len(df) else set()
     for sym in symbols:
+        if sym not in have:
+            continue
         d = df.xs(sym, level="symbol")[["open", "high", "low", "close", "volume"]].copy()
         d.index = pd.to_datetime(d.index)
         d = d[d.index + pd.Timedelta(days=1) <= pd.Timestamp(now)]   # drop today's unfinished bar

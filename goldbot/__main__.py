@@ -3,6 +3,7 @@
   python -m goldbot backtest [--symbol GLD] [--start 2005-01-01] [--cost-bps 5]
   python -m goldbot run [--strategy trend] [--symbol GLDM] [--submit]
   python -m goldbot crypto [--allocation 0.2] [--submit]
+  python -m goldbot altcoins [--allocation 0.15] [--submit]
   python -m goldbot reset-halt
 """
 from __future__ import annotations
@@ -113,6 +114,16 @@ def cmd_swing(args) -> None:
     run_swing(broker, loader, evening=args.when == "evening", submit=args.submit, path=args.file)
 
 
+def cmd_altcoins(args) -> None:
+    from .altcoins import AltSettings, run_altcoins
+    from .broker import AlpacaPaperBroker
+    from .config import load_settings
+
+    settings = load_settings()
+    s = AltSettings(allocation=args.allocation, state_dir=settings.state_dir)
+    run_altcoins(s, AlpacaPaperBroker(settings), submit=args.submit)
+
+
 def cmd_reset_halt(args) -> None:
     from .broker import AlpacaPaperBroker
     from .config import load_settings
@@ -120,7 +131,7 @@ def cmd_reset_halt(args) -> None:
 
     settings = load_settings()
     equity = AlpacaPaperBroker(settings).account().equity
-    for name in ("risk_state.json", "daytrade_risk.json", "crypto_risk.json"):
+    for name in ("risk_state.json", "daytrade_risk.json", "crypto_risk.json", "altcoin_risk.json"):
         RiskManager(Path(settings.state_dir) / name,
                     settings.max_drawdown, settings.daily_loss_limit).reset_halt(equity)
     print(f"Kill switch reset; new peak equity ${equity:,.2f}")
@@ -160,6 +171,11 @@ def main(argv=None) -> None:
     c.add_argument("--allocation", type=float, default=0.2, help="share of account equity for crypto")
     c.add_argument("--submit", action="store_true", help="actually place PAPER orders")
     c.set_defaults(func=cmd_crypto)
+
+    a = sub.add_parser("altcoins", help="daily altcoin breakout decisions on Alpaca PAPER")
+    a.add_argument("--allocation", type=float, default=0.15, help="share of account equity")
+    a.add_argument("--submit", action="store_true", help="actually place PAPER orders")
+    a.set_defaults(func=cmd_altcoins)
 
     w = sub.add_parser("swing", help="manage the hand-picked trades in swing_trades.json (PAPER)")
     w.add_argument("--when", choices=["morning", "evening"], default="evening")

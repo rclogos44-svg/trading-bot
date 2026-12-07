@@ -107,9 +107,10 @@ python -m goldbot crypto --submit   # places PAPER orders
 ### How the account is split
 | Bot | Share of equity | When |
 |---|---|---|
-| Gold trend (GLDM) | 40% | weekdays after the close |
+| Gold trend (GLDM) | 30% | weekdays after the close |
 | QQQ day trading | 40% | market hours |
-| Crypto trend (BTC + ETH) | 20% | every day, ~01:47 UTC |
+| Crypto trend (BTC + ETH) | 15% | every day, ~01:47 UTC |
+| Altcoin breakouts (16 coins) | 15% | every day, same run as BTC + ETH |
 
 ## Swing trades (hand-picked, managed automatically)
 
@@ -120,3 +121,11 @@ own tagged orders from Alpaca. To add a trade, add a line to the file; to stop m
 one, set `"active": false`.
 
 Current: XLV one-week trade: 135 shares, stop 176, sell all at a close >= 193.80 (about +$1,000), below the 50-day average, or on Fri 2026-12-11 morning at the latest.
+
+## Altcoin breakout bot (16 coins)
+
+Runs in the same daily workflow as the BTC + ETH bot. Buys a coin (SOL, XRP, DOGE, LTC,
+BCH, LINK, AVAX, DOT, AAVE, SHIB, ADA, SUSHI, CRV, BAT, YFI, XTZ) when it closes at a new
+20-day high while Bitcoin is above its 100-day average; sells it at a new 10-day low or
+when Bitcoin drops below that average. Equal 1/16 slices. Backtest:
+docs/research/altcoin-breakout-backtest.md.
