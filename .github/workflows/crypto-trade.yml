@@ -1,10 +1,14 @@
 name: Crypto paper trade (BTC + ETH)
 
-# Crypto trades 24/7, including weekends. Runs every day just after the daily bar
-# closes at 00:00 UTC (7:xx pm ET). Orders fill right away.
+# Crypto trades 24/7, including weekends. The daily bar closes at 00:00 UTC.
+# Scheduled at quiet minutes away from midnight UTC (GitHub's busiest time, when
+# scheduled jobs get delayed most), with backups later in the day. Crypto orders fill
+# right away, so a repeat run sees the new position and does not trade again.
 on:
   schedule:
-    - cron: "12 0 * * *"
+    - cron: "47 1 * * *"
+    - cron: "47 5 * * *"
+    - cron: "47 11 * * *"
   workflow_dispatch:
 
 concurrency: crypto-trade

@@ -93,8 +93,8 @@ The kill-switch state is kept between runs with the Actions cache.
 
 ## Crypto bot (BTC + ETH, trades 24/7)
 
-`.github/workflows/crypto-trade.yml` runs every day at 00:12 UTC, including weekends,
-right after the daily crypto bar closes. For each coin it holds one third of a position
+`.github/workflows/crypto-trade.yml` runs every day around 01:47 UTC (with backups at 05:47 and 11:47), including weekends,
+after the daily crypto bar closes. For each coin it holds one third of a position
 for each of the 50-, 100- and 200-day averages the price is above, sized so the position
 swings about 25%/yr. Long only, cash only (crypto can't use margin), PAPER only.
 Backtest: docs/research/crypto-trend-backtest.md.
@@ -109,7 +109,7 @@ python -m goldbot crypto --submit   # places PAPER orders
 |---|---|---|
 | Gold trend (GLDM) | 40% | weekdays after the close |
 | QQQ day trading | 40% | market hours |
-| Crypto trend (BTC + ETH) | 20% | every day, 00:12 UTC |
+| Crypto trend (BTC + ETH) | 20% | every day, ~01:47 UTC |
 
 ## Swing trades (hand-picked, managed automatically)
 
