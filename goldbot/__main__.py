@@ -79,7 +79,15 @@ def cmd_daytrade(args) -> None:
             side = d.target
         return
     trader = DayTrader(s, broker, loader, submit=args.submit)
-    trader.run(time(12, 45) if args.session == "am" else time(15, 58))
+    if args.session == "auto":
+        # run as long as a GitHub job may (6h limit), at most until the close;
+        # a later scheduled run picks up the rest of the day
+        from .daytrade import now_et
+        end = min(now_et() + pd.Timedelta(minutes=340), now_et().normalize() + pd.Timedelta(hours=15, minutes=58))
+        session_end = end.time()
+    else:
+        session_end = time(12, 45) if args.session == "am" else time(15, 58)
+    trader.run(session_end)
 
 
 def cmd_crypto(args) -> None:
@@ -140,8 +148,8 @@ def main(argv=None) -> None:
 
     d = sub.add_parser("daytrade", help="QQQ noise-area day-trading session on Alpaca PAPER")
     d.add_argument("--symbol", default="QQQ")
-    d.add_argument("--session", choices=["am", "pm", "full"], default="full",
-                   help="am: until 12:45 ET, pm/full: until the close")
+    d.add_argument("--session", choices=["am", "pm", "full", "auto"], default="full",
+                   help="am: until 12:45 ET, pm/full: until the close, auto: as long as one GitHub job may")
     d.add_argument("--allocation", type=float, default=0.5)
     d.add_argument("--submit", action="store_true", help="actually place PAPER orders")
     d.add_argument("--check", action="store_true",

@@ -1,18 +1,17 @@
 name: QQQ day trade
 
-# Noise-area day-trading bot on Alpaca PAPER. Two back-to-back sessions per weekday
-# (GitHub jobs are limited to 6 hours). Cron is UTC; the bot itself works in ET and
-# simply waits until its first decision time, so it handles daylight saving.
-#   am: starts 13:30 UTC (8:30 ET winter / 9:30 ET summer), runs until 12:45 ET
-#   pm: starts 16:10 UTC, queues behind am (same concurrency group), runs to the close
+# Noise-area day-trading bot on Alpaca PAPER. GitHub often starts scheduled jobs late
+# (sometimes by hours), so there is a start time every 30 minutes through the day.
+# Each run trades for up to ~5h40m (GitHub's limit is 6h) or until the close; runs
+# queue behind each other (same concurrency group), so the next one continues the day.
+# After the close, a run sees the market is shut and exits within a minute.
 on:
   schedule:
-    - cron: "0 13 * * 1-5"
-    - cron: "10 16 * * 1-5"
+    - cron: "0,30 13-20 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
-        description: "check = show last day's decisions only; session = run now until the close"
+        description: "check = show last day's decisions only; session = run now (up to ~5h40m or the close)"
         default: check
         type: choice
         options: [check, session]
@@ -49,12 +48,10 @@ jobs:
             if [ "${{ inputs.mode }}" = "check" ]; then
               python -m goldbot daytrade --check
             else
-              python -m goldbot daytrade --session full --allocation 0.4 $SUBMIT
+              python -m goldbot daytrade --session auto --allocation 0.4 $SUBMIT
             fi
-          elif [ "${{ github.event.schedule }}" = "0 13 * * 1-5" ]; then
-            python -m goldbot daytrade --session am --allocation 0.4 $SUBMIT
           else
-            python -m goldbot daytrade --session pm --allocation 0.4 $SUBMIT
+            python -m goldbot daytrade --session auto --allocation 0.4 $SUBMIT
           fi
       - uses: actions/cache/save@v4
         if: always()

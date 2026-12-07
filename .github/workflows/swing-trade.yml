@@ -4,8 +4,13 @@ name: Swing trades (swing_trades.json)
 # Evening (4:45pm ET in winter): enter new trades, take half at the target, exit below the average.
 on:
   schedule:
+    # morning (stops only), with backups because GitHub schedules often start late
     - cron: "50 14 * * 1-5"
+    - cron: "20 16 * * 1-5"
+    - cron: "20 18 * * 1-5"
+    # evening (full check), with backups; repeated runs never duplicate orders
     - cron: "45 21 * * 1-5"
+    - cron: "45 23 * * 1-5"
   workflow_dispatch:
     inputs:
       when:
@@ -34,7 +39,7 @@ jobs:
         run: |
           WHEN=evening
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then WHEN="${{ inputs.when }}";
-          elif [ "${{ github.event.schedule }}" = "50 14 * * 1-5" ]; then WHEN=morning; fi
+          elif [ "$(date -u +%H)" -ge 13 ] && [ "$(date -u +%H)" -lt 21 ]; then WHEN=morning; fi
           SUBMIT=""
           if [ "${{ vars.SUBMIT_ORDERS }}" = "true" ]; then SUBMIT="--submit"; else echo "SUBMIT_ORDERS is not 'true': dry run."; fi
           python -m goldbot swing --when $WHEN $SUBMIT
