@@ -32,6 +32,7 @@ class IntradayParams:
     last_entry: time = time(15, 30)
     decision_minutes: tuple = (0, 30)  # check signals only at :00 and :30
     use_vwap_stop: bool = True
+    force_at: time | None = None   # if no trade yet today by this decision time, enter anyway
     stop_mode: str = "decision"    # "decision": check stop on :00/:30 closes (as in the paper); "intrabar": every bar
     allow_short: bool = True
     direction: str = "follow"      # "follow" = the real model; "random" = coin-flip benchmark
@@ -84,8 +85,13 @@ def noise_bands(bars: pd.DataFrame, lookback: int = 14) -> pd.DataFrame:
     return df
 
 
+def forced_side(close: float, vwap: float) -> int:
+    """Forced daily trade: go with the day's direction so far (above VWAP long, below short)."""
+    return 1 if close >= vwap else -1
+
+
 def noise_signal(close: float, upper: float, lower: float, vwap: float, pos: int,
-                 p: IntradayParams) -> int:
+                 p: IntradayParams, forced: bool = False) -> int:
     """The noise-area decision, shared by the backtest and the live bot.
 
     Returns the wanted position: 1 long, -1 short, 0 flat.
@@ -103,7 +109,9 @@ def noise_signal(close: float, upper: float, lower: float, vwap: float, pos: int
         want = pos
     if p.stop_mode == "decision" and want == pos and pos != 0:
         stop = upper if pos > 0 else lower
-        if p.use_vwap_stop:
+        if forced and lower <= close <= upper:
+            stop = vwap  # a forced trade starts inside the band: only the VWAP stop applies
+        elif p.use_vwap_stop:
             stop = max(stop, vwap) if pos > 0 else min(stop, vwap)
         if (pos > 0 and close < stop) or (pos < 0 and close > stop):
             want = 0
@@ -133,6 +141,7 @@ def backtest_noise_area(bars: pd.DataFrame, p: IntradayParams | None = None,
         idx = day.index
 
         pos, entry_px, pnl, pending = 0, 0.0, 0.0, None
+        traded, forced = False, False
         for i in range(len(day)):
             # 1) execute order decided on the previous bar
             if pending is not None and tods[i] < p.flatten_at:
@@ -144,6 +153,7 @@ def backtest_noise_area(bars: pd.DataFrame, p: IntradayParams | None = None,
                         pnl -= p.cost_bps / 1e4 * size
                         trades.append((date, "exit", idx[i], pos, o[i]))
                     if new != 0:
+                        traded = True
                         entry_px = o[i]
                         pnl -= p.cost_bps / 1e4 * size
                         trades.append((date, "entry", idx[i], new, o[i]))
@@ -170,9 +180,14 @@ def backtest_noise_area(bars: pd.DataFrame, p: IntradayParams | None = None,
             end_min = _bar_end_minute(idx[i], bar_minutes)
             end_t = (idx[i] + pd.Timedelta(minutes=bar_minutes)).time()
             if end_min in p.decision_minutes and p.first_decision <= end_t <= p.last_entry:
-                want = noise_signal(c[i], up[i], lo[i], vw[i], pos, p)
+                want = noise_signal(c[i], up[i], lo[i], vw[i], pos, p, forced=forced and pos != 0)
                 if p.direction == "random" and want != pos and want != 0:
                     want = rng.choice([-1, 1]) if p.allow_short else 1
+                if (p.force_at is not None and not traded and pending is None and pos == 0
+                        and want == 0 and end_t >= p.force_at):
+                    want, forced = forced_side(c[i], vw[i]), True
+                elif want != pos and want != 0 and (c[i] > up[i] or c[i] < lo[i]):
+                    forced = False
                 if want != pos:
                     pending = want
         daily[date] = pnl

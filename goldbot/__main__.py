@@ -59,7 +59,9 @@ def cmd_daytrade(args) -> None:
     from .daytrade import DayTradeSettings, DayTrader, fetch_bars
 
     settings = load_settings()
-    s = DayTradeSettings(symbol=args.symbol, allocation=args.allocation, state_dir=settings.state_dir)
+    force_at = time.fromisoformat(args.force_at) if args.force_at else None
+    s = DayTradeSettings(symbol=args.symbol, allocation=args.allocation, state_dir=settings.state_dir,
+                         force_at=force_at)
     broker = AlpacaPaperBroker(settings)
     loader = lambda sym: fetch_bars(settings.api_key, settings.secret_key, sym)
     if args.check:
@@ -124,6 +126,14 @@ def cmd_altcoins(args) -> None:
     run_altcoins(s, AlpacaPaperBroker(settings), submit=args.submit)
 
 
+def cmd_status(args) -> None:
+    from .broker import AlpacaPaperBroker
+    from .config import load_settings
+    from .status import print_snapshot
+
+    print_snapshot(AlpacaPaperBroker(load_settings()).client)
+
+
 def cmd_reset_halt(args) -> None:
     from .broker import AlpacaPaperBroker
     from .config import load_settings
@@ -163,6 +173,7 @@ def main(argv=None) -> None:
                    help="am: until 12:45 ET, pm/full: until the close, auto: as long as one GitHub job may")
     d.add_argument("--allocation", type=float, default=0.5)
     d.add_argument("--submit", action="store_true", help="actually place PAPER orders")
+    d.add_argument("--force-at", default=None, help="HH:MM: if no trade yet today by then, trade anyway")
     d.add_argument("--check", action="store_true",
                    help="no trading: load data and show the decisions of the last trading day")
     d.set_defaults(func=cmd_daytrade)
@@ -182,6 +193,9 @@ def main(argv=None) -> None:
     w.add_argument("--file", default="swing_trades.json")
     w.add_argument("--submit", action="store_true", help="actually place PAPER orders")
     w.set_defaults(func=cmd_swing)
+
+    st = sub.add_parser("status", help="print a JSON snapshot of the PAPER account for the dashboard")
+    st.set_defaults(func=cmd_status)
 
     h = sub.add_parser("reset-halt", help="clear the drawdown kill switch after reviewing")
     h.set_defaults(func=cmd_reset_halt)

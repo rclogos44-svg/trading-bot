@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .intraday import IntradayParams, noise_bands, noise_signal
+from .intraday import IntradayParams, forced_side, noise_bands, noise_signal
 from .risk import RiskManager
 
 log = logging.getLogger("daytrade")
@@ -42,6 +42,8 @@ class DayTradeSettings:
     decision_times: tuple = tuple(time(h, m) for h in range(10, 16) for m in (0, 30) if (h, m) <= (15, 30))
     flatten_at: time = time(15, 50)
     bar_delay_s: int = 70            # wait after the bar closes so the bar is published
+    force_at: time | None = None     # "must trade daily": if no trade yet by this time, enter
+                                     # in the day's direction (above VWAP long, below short)
     state_dir: str = "state"
 
 
@@ -104,7 +106,7 @@ class Decision:
 
 
 def decide(bars: pd.DataFrame, decision_time: pd.Timestamp, current_side: int, equity: float,
-           s: DayTradeSettings) -> Decision | None:
+           s: DayTradeSettings, forced: bool = False, traded_today: bool = True) -> Decision | None:
     """Decision for the bar that ENDS at `decision_time` (e.g. the 9:55 bar at 10:00)."""
     bar_start = decision_time - pd.Timedelta(minutes=5)
     if bar_start not in bars.index:
@@ -114,7 +116,12 @@ def decide(bars: pd.DataFrame, decision_time: pd.Timestamp, current_side: int, e
     if pd.isna(row["sigma"]) or pd.isna(row["daily_vol"]):
         return None
     p = IntradayParams(lookback_days=s.lookback_days)
-    target = noise_signal(row["close"], row["upper"], row["lower"], row["vwap"], current_side, p)
+    target = noise_signal(row["close"], row["upper"], row["lower"], row["vwap"], current_side, p,
+                          forced=forced and current_side != 0)
+    note = ""
+    if (s.force_at is not None and not traded_today and current_side == 0 and target == 0
+            and decision_time.time() >= s.force_at):
+        target, note = forced_side(row["close"], row["vwap"]), "forced"
     size = min(s.max_leverage, s.target_daily_vol / max(row["daily_vol"], 1e-6))
     shares = int(math.floor(s.allocation * equity * size / row["close"]))
     # disaster stop: 3x the median 30-minute range of the lookback window, at least 1%
@@ -127,7 +134,7 @@ def decide(bars: pd.DataFrame, decision_time: pd.Timestamp, current_side: int, e
     elif target < 0:
         stop = row["close"] * (1 + dist)
     return Decision(decision_time, float(row["close"]), float(row["upper"]), float(row["lower"]),
-                    float(row["vwap"]), current_side, target, shares, stop)
+                    float(row["vwap"]), current_side, target, shares, stop, note)
 
 
 # ------------------------------------------------------------------ session
@@ -139,6 +146,8 @@ class DayTrader:
         self.sleep, self.clock = sleep, clock
         self.risk = RiskManager(Path(s.state_dir) / "daytrade_risk.json", s.max_drawdown, s.daily_loss_limit)
         self.stopped_for_day = False
+        self.traded_today = False
+        self.forced = False
 
     # -- helpers
     def side_now(self) -> tuple[int, float]:
@@ -183,12 +192,15 @@ class DayTrader:
                         bars.index[-1] if len(bars) else None)
             return None
         side, qty = self.side_now()
-        d = decide(bars, at, side, acct.equity, self.s)
+        if side == 0:
+            self.forced = False
+        d = decide(bars, at, side, acct.equity, self.s, forced=self.forced, traded_today=self.traded_today)
         if d is None:
             log.warning("Not enough data to decide at %s", at.time())
             return None
         log.info(f"{at:%H:%M} {self.s.symbol} close {d.close:.2f} band [{d.lower:.2f}, {d.upper:.2f}] "
-                 f"vwap {d.vwap:.2f} | position {side:+d} -> target {d.target:+d} ({d.shares} sh)")
+                 f"vwap {d.vwap:.2f} | position {side:+d} -> target {d.target:+d} ({d.shares} sh)"
+                 f"{' FORCED daily trade' if d.note == 'forced' else ''}")
         if d.target == side:
             self._ensure_stop(side, qty, d)
             return d
@@ -199,7 +211,13 @@ class DayTrader:
             self.flatten("signal exit/reverse")
         if d.target != 0 and d.shares > 0:
             self.broker.cancel_open_orders(self.s.symbol)
-            o = self.broker.submit_market(self.s.symbol, d.target * d.shares)
+            if d.note == "forced":
+                o = self.broker.submit_tagged(self.s.symbol, d.target * d.shares,
+                                              f"force-{self.s.symbol}-{at:%Y%m%d%H%M}")
+            else:
+                o = self.broker.submit_market(self.s.symbol, d.target * d.shares)
+            self.traded_today = True
+            self.forced = d.note == "forced"
             o = self.broker.wait_filled(o.id)
             fill = float(getattr(o, "filled_avg_price", None) or d.close)
             stop = fill * (d.disaster_stop / d.close)
@@ -227,6 +245,14 @@ class DayTrader:
             log.info("Not a trading day; nothing to do.")
             return
         times, flatten_at = self.schedule(today, close_at)
+        if self.s.force_at is not None and self.submit:
+            try:
+                todays = [o for o in self.broker.recent_orders(self.s.symbol, str(today.date()))
+                          if float(getattr(o, "filled_qty", 0) or 0) > 0]
+                self.traded_today = bool(todays)
+                self.forced = any(str(getattr(o, "client_order_id", "")).startswith("force-") for o in todays)
+            except Exception:
+                log.exception("Could not read today's orders; assuming no trade yet")
         end = today + pd.Timedelta(hours=session_end.hour, minutes=session_end.minute)
         log.info("Session %s -> %s ET. Decisions: %s. Flatten at %s. Orders: %s",
                  self.clock().strftime("%H:%M"), end.strftime("%H:%M"),

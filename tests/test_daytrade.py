@@ -61,18 +61,27 @@ class FakeBroker:
     def wait_filled(self, oid, timeout=60):
         return SimpleNamespace(id=oid, filled_avg_price=self.price(), status="filled")
 
+    def submit_tagged(self, symbol, qty, cid):
+        self.log.append((self.clock(), "forced", qty))
+        self.qty += qty
+        self.entry_px = self.price()
+        return SimpleNamespace(id="f")
+
+    def recent_orders(self, symbol, since):
+        return []
+
     def submit_stop(self, symbol, qty, stop):
         self.stops.append((qty, stop))
         return SimpleNamespace(id="s")
 
 
-def run_day(tmp_path, drift_day, submit=True):
-    bars = make_intraday(30, drift_day={drift_day: 0.001}, seed=4)
+def run_day(tmp_path, drift_day, submit=True, force_at=None, drift=0.001):
+    bars = make_intraday(30, drift_day={drift_day: drift}, seed=4)
     day = bars.index.normalize().unique()[drift_day]
     clock = FakeClock(day + pd.Timedelta(hours=9, minutes=50))
     broker = FakeBroker(clock, bars)
     loader = lambda sym: bars[bars.index + pd.Timedelta(minutes=5) <= clock()]
-    s = DayTradeSettings(state_dir=str(tmp_path), allocation=0.5)
+    s = DayTradeSettings(state_dir=str(tmp_path), allocation=0.5, force_at=force_at)
     DayTrader(s, broker, loader, submit=submit, sleep=clock.sleep, clock=clock).run(time(15, 58))
     return bars, day, broker
 
@@ -105,3 +114,16 @@ def test_allocation_limits_size(tmp_path):
     _, _, broker = run_day(tmp_path, 25)
     first = next(q for _, k, q in broker.log if k == "market")
     assert abs(first) * broker.entry_px <= 0.5 * 100_000
+
+
+def test_forced_trade_on_quiet_day_matches_backtest(tmp_path):
+    for day_i in range(16, 30):
+        bars, day, broker = run_day(tmp_path / str(day_i), day_i, force_at=time(14, 0), drift=0.0)
+        live = [((t - pd.Timedelta(seconds=70)).time(), 1 if q > 0 else -1)
+                for t, k, q in broker.log if k in ("market", "forced")]
+        bt = backtest_noise_area(bars, IntradayParams(cost_bps=0, force_at=time(14, 0))).trades
+        bt_day = bt[(bt["date"] == day) & (bt["kind"] == "entry")]
+        expected = [(t.time(), int(sd)) for t, sd in zip(bt_day["time"], bt_day["side"])]
+        assert live == expected
+        assert len(live) >= 1                      # it never goes a day without trading
+        assert broker.qty == 0
