@@ -127,3 +127,15 @@ def test_forced_trade_on_quiet_day_matches_backtest(tmp_path):
         assert live == expected
         assert len(live) >= 1                      # it never goes a day without trading
         assert broker.qty == 0
+
+
+def test_cli_auto_session_starts(monkeypatch, tmp_path):
+    """Regression: `daytrade --session auto` crashed with UnboundLocalError on pandas."""
+    import goldbot.__main__ as cli
+    import goldbot.broker, goldbot.config, goldbot.daytrade
+    ran = {}
+    monkeypatch.setattr(goldbot.config, "load_settings", lambda **k: SimpleNamespace(api_key="k", secret_key="s", state_dir=str(tmp_path)))
+    monkeypatch.setattr(goldbot.broker, "AlpacaPaperBroker", lambda s: SimpleNamespace())
+    monkeypatch.setattr(goldbot.daytrade.DayTrader, "run", lambda self, end: ran.setdefault("end", end))
+    cli.main(["daytrade", "--session", "auto", "--symbol", "SMH", "--force-at", "11:00"])
+    assert ran["end"] is not None

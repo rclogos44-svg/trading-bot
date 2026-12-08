@@ -65,7 +65,6 @@ def cmd_daytrade(args) -> None:
     broker = AlpacaPaperBroker(settings)
     loader = lambda sym: fetch_bars(settings.api_key, settings.secret_key, sym)
     if args.check:
-        import pandas as pd
         from .daytrade import decide
         bars = loader(args.symbol)
         last_day = bars.index.normalize().max()
