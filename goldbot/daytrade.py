@@ -245,14 +245,20 @@ class DayTrader:
             log.info("Not a trading day; nothing to do.")
             return
         times, flatten_at = self.schedule(today, close_at)
-        if self.s.force_at is not None and self.submit:
+        todays = None
+        if self.submit:
             try:
                 todays = [o for o in self.broker.recent_orders(self.s.symbol, str(today.date()))
                           if float(getattr(o, "filled_qty", 0) or 0) > 0]
-                self.traded_today = bool(todays)
-                self.forced = any(str(getattr(o, "client_order_id", "")).startswith("force-") for o in todays)
             except Exception:
                 log.exception("Could not read today's orders; assuming no trade yet")
+        if todays is not None and self.s.force_at is not None:
+            self.traded_today = bool(todays)
+            self.forced = any(str(getattr(o, "client_order_id", "")).startswith("force-") for o in todays)
+        # A day trader must start the day flat: a position with no fill today was
+        # left over by a session that failed to flatten.
+        if todays is not None and not todays and self.side_now()[0] != 0:
+            self.flatten("left over from a previous day")
         end = today + pd.Timedelta(hours=session_end.hour, minutes=session_end.minute)
         log.info("Session %s -> %s ET. Decisions: %s. Flatten at %s. Orders: %s",
                  self.clock().strftime("%H:%M"), end.strftime("%H:%M"),

@@ -219,3 +219,40 @@ def test_decide_ignores_small_drift():
     held = int(w * 100_000 / price) + 2       # tiny difference from target
     d = decide(df, "trend", 100_000, held, settings())
     assert d.order_qty == 0
+
+
+def test_close_symbol_waits_for_stop_cancel_then_retries(monkeypatch):
+    """Regression: Dec 8 the SMH flatten failed because the stop's cancel had not landed."""
+    import time as _time
+
+    monkeypatch.setattr(_time, "sleep", lambda s: None)
+
+    class Client:
+        _base_url = "https://paper-api.alpaca.markets"
+
+        def __init__(self):
+            self.open, self.closes = [SimpleNamespace(id="stop1")], 0
+            self.cancel_polls = 0
+
+        def get_orders(self, req):
+            # The cancel takes effect only after two polls.
+            if self.open == [] or self.cancel_polls < 2:
+                self.cancel_polls += 1
+                return list(self.open)
+            self.open = []
+            return []
+
+        def cancel_order_by_id(self, oid):
+            pass
+
+        def close_position(self, symbol):
+            self.closes += 1
+            if self.open or self.closes == 1:
+                raise Exception('{"code":40310000,"message":"insufficient qty available for order"}')
+            return SimpleNamespace(id="close1")
+
+    c = Client()
+    b = AlpacaPaperBroker(settings(), client=c)
+    o = b.close_symbol("SMH")
+    assert o.id == "close1"
+    assert c.closes == 2

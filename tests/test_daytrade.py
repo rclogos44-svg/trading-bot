@@ -139,3 +139,30 @@ def test_cli_auto_session_starts(monkeypatch, tmp_path):
     monkeypatch.setattr(goldbot.daytrade.DayTrader, "run", lambda self, end: ran.setdefault("end", end))
     cli.main(["daytrade", "--session", "auto", "--symbol", "SMH", "--force-at", "11:00"])
     assert ran["end"] is not None
+
+
+def _start_with_position(tmp_path, qty, fills_today):
+    bars = make_intraday(30, seed=4)
+    day = bars.index.normalize().unique()[25]
+    clock = FakeClock(day + pd.Timedelta(hours=9, minutes=50))
+    broker = FakeBroker(clock, bars)
+    broker.qty = qty
+    broker.recent_orders = lambda symbol, since: [SimpleNamespace(filled_qty=19, client_order_id="x")] * fills_today
+    loader = lambda sym: bars[bars.index + pd.Timedelta(minutes=5) <= clock()]
+    s = DayTradeSettings(state_dir=str(tmp_path), allocation=0.5)
+    trader = DayTrader(s, broker, loader, submit=True, sleep=clock.sleep, clock=clock)
+    trader.run(time(9, 51))   # end right after start-up
+    return broker
+
+
+def test_leftover_position_from_previous_day_is_flattened_at_start(tmp_path):
+    """Regression: Dec 8 the SMH flatten failed, leaving a short overnight."""
+    broker = _start_with_position(tmp_path, -19, fills_today=0)
+    assert broker.qty == 0
+    assert broker.log[0][1] == "close"
+
+
+def test_position_opened_today_is_kept_at_start(tmp_path):
+    """A chained afternoon leg must not dump the morning leg's position."""
+    broker = _start_with_position(tmp_path, -19, fills_today=1)
+    assert broker.qty == -19

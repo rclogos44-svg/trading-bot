@@ -53,6 +53,20 @@ class AlpacaPaperBroker:
         )
         for o in orders:
             self.client.cancel_order_by_id(o.id)
+        if orders:
+            self._wait_no_open_orders(symbol)
+
+    def _wait_no_open_orders(self, symbol: str, timeout: float = 15.0) -> None:
+        """Cancels are asynchronous: until they land, the shares stay 'held_for_orders'."""
+        import time as _t
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        deadline = _t.monotonic() + timeout
+        while _t.monotonic() < deadline:
+            if not self.client.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[symbol])):
+                return
+            _t.sleep(0.5)
 
     def submit_market(self, symbol: str, qty: int):
         from alpaca.trading.enums import OrderSide, TimeInForce
@@ -87,13 +101,22 @@ class AlpacaPaperBroker:
 
     def close_symbol(self, symbol: str):
         """Cancel the symbol's open orders, then close its position. Returns the close order or None."""
+        import time as _t
+
         self.cancel_open_orders(symbol)
-        try:
-            return self.client.close_position(symbol)
-        except Exception as err:
-            if "position does not exist" in str(err).lower() or "404" in str(err):
-                return None
-            raise
+        for attempt in range(6):
+            try:
+                return self.client.close_position(symbol)
+            except Exception as err:
+                msg = str(err).lower()
+                if "position does not exist" in msg or "404" in msg:
+                    return None
+                # A stop being cancelled can still hold the shares for a moment.
+                if "insufficient qty" in msg and attempt < 5:
+                    self.cancel_open_orders(symbol)
+                    _t.sleep(2)
+                    continue
+                raise
 
     def wait_filled(self, order_id, timeout: float = 60.0):
         import time as _t
