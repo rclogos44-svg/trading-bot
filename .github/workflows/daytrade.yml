@@ -48,10 +48,10 @@ jobs:
             if [ "${{ inputs.mode }}" = "check" ]; then
               python -m goldbot daytrade --check
             else
-              python -m goldbot daytrade --session auto --allocation 0.4 $SUBMIT
+              python -m goldbot daytrade --session auto --allocation 0.55 $SUBMIT
             fi
           else
-            python -m goldbot daytrade --session auto --allocation 0.4 $SUBMIT
+            python -m goldbot daytrade --session auto --allocation 0.55 $SUBMIT
           fi
       - uses: actions/cache/save@v4
         if: always()

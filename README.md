@@ -108,7 +108,8 @@ python -m goldbot crypto --submit   # places PAPER orders
 | Bot | Share of equity | When |
 |---|---|---|
 | Gold trend (GLDM) | 30% | weekdays after the close |
-| QQQ day trading | 40% | market hours |
+| QQQ day trading | 55% | market hours (flat overnight) |
+| SMH day trading (one forced trade a day) | 35% | market hours (flat overnight) |
 | Crypto trend (BTC + ETH) | 15% | every day, ~01:47 UTC |
 | Altcoin breakouts (16 coins) | 15% | every day, same run as BTC + ETH |
 
